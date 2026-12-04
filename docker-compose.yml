@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: turnos_postgres
+    environment:
+      POSTGRES_USER: turnos
+      POSTGRES_PASSWORD: turnos_secret
+      POSTGRES_DB: turnos_db
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U turnos -d turnos_db']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: turnos_backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DATABASE_URL: postgres://turnos:turnos_secret@db:5432/turnos_db
+      JWT_SECRET: cambia_este_secreto_en_produccion_por_uno_largo
+      JWT_EXPIRES_IN: 1d
+      CORS_ORIGIN: http://localhost:5173,http://localhost:8080,http://localhost
+      ENABLE_CRON: 'true'
+    ports:
+      - '3001:3001'
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_URL: /api
+    container_name: turnos_frontend
+    depends_on:
+      - backend
+    ports:
+      - '5173:80'
+
+volumes:
+  postgres_data:
